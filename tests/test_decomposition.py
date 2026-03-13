@@ -1,0 +1,74 @@
+"""Tests for AND/OR decomposition."""
+from __future__ import annotations
+
+import pytest
+
+from usd_search.decomposition import ANDORDecomposer
+from usd_search.types import NodeType
+
+
+class TestANDORDecomposer:
+    def test_classify_or_node(self, simple_decision_stage: str) -> None:
+        """A prim with VariantSets should classify as OR."""
+        from pxr import Sdf, Usd
+
+        stage = Usd.Stage.Open(simple_decision_stage)
+        root = stage.GetPrimAtPath(Sdf.Path("/Root"))
+
+        decomposer = ANDORDecomposer()
+        assert decomposer.classify(root) is NodeType.OR
+
+    def test_classify_and_node(self, and_or_stage: str) -> None:
+        """The /Root prim (no variant sets, has children) should be AND."""
+        from pxr import Sdf, Usd
+
+        stage = Usd.Stage.Open(and_or_stage)
+        root = stage.GetPrimAtPath(Sdf.Path("/Root"))
+
+        decomposer = ANDORDecomposer()
+        # /Root itself has no variant sets — it's an AND node.
+        assert decomposer.classify(root) is NodeType.AND
+
+    def test_propagate_and(self) -> None:
+        """AND propagation should return min of child values."""
+        decomposer = ANDORDecomposer()
+        assert decomposer.propagate_value(NodeType.AND, [0.8, 0.3, 0.6]) == 0.3
+
+    def test_propagate_or(self) -> None:
+        """OR propagation should return max of child values."""
+        decomposer = ANDORDecomposer()
+        assert decomposer.propagate_value(NodeType.OR, [0.8, 0.3, 0.6]) == 0.8
+
+    def test_propagate_empty(self) -> None:
+        """Empty child values should return 0.0."""
+        decomposer = ANDORDecomposer()
+        assert decomposer.propagate_value(NodeType.AND, []) == 0.0
+        assert decomposer.propagate_value(NodeType.OR, []) == 0.0
+
+    def test_build_tree(self, and_or_stage: str) -> None:
+        """build_tree should produce a correct tree structure."""
+        from pxr import Sdf, Usd
+
+        stage = Usd.Stage.Open(and_or_stage)
+        decomposer = ANDORDecomposer()
+        tree = decomposer.build_tree(stage, "/Root")
+
+        assert tree["path"] == "/Root"
+        assert tree["type"] is NodeType.AND
+        assert len(tree["children"]) == 2  # ComponentA, ComponentB
+
+        # Children should be OR nodes (they have variant sets).
+        for child in tree["children"]:
+            assert child["type"] is NodeType.OR
+            assert len(child["variant_sets"]) == 1
+
+    def test_build_tree_invalid_path(self, simple_decision_stage: str) -> None:
+        """build_tree on an invalid path should return an empty AND node."""
+        from pxr import Sdf, Usd
+
+        stage = Usd.Stage.Open(simple_decision_stage)
+        decomposer = ANDORDecomposer()
+        tree = decomposer.build_tree(stage, "/NonExistent")
+
+        assert tree["type"] is NodeType.AND
+        assert tree["children"] == []
