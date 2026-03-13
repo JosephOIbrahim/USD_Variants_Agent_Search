@@ -213,6 +213,52 @@ usd-search benchmark
 
 ---
 
+## Examples
+
+### Agent Demo — Patent Evidence
+
+The `examples/` directory contains a working agent demo that exercises all five patent claims through real USD composition:
+
+```bash
+# Run the traced search demo (requires Python 3.10-3.11 + usd-core)
+python examples/agent_demo.py
+
+# Run the multi-agent coordination demo
+python examples/multi_agent_demo.py
+```
+
+The demo opens `examples/agent_demo.usda` — a decision stage where an agent chooses a direction (north/south/east/west) and a sub-action (scout/engage/retreat). The traced search prints every step of the 7-step cycle:
+
+```
+[EXPAND] VariantSet "direction" at /agent/plan → 4 variants: north, south, east, west
+[SELECT] direction = north
+  [EVALUATE] score = 0.95
+    [EXPAND] VariantSet "action" → 3 variants: scout, engage, retreat
+      [SELECT] action = engage
+        [SAFETY] health = 0.20 < floor 0.30 — PRUNED
+      [SELECT] action = scout
+        [EVALUATE] score = 0.85
+[BACKTRACK] direction: north → south (SetVariantSelection — O(1), no state copy)
+...
+Optimal path: direction=north → action=scout
+Score: 0.85
+```
+
+Even without `usd-core` installed, the `.usda` files are human-readable text — open them to inspect the decision tree structure directly.
+
+**What each file proves:**
+
+| File | Patent Claim |
+|------|-------------|
+| `agent_demo.usda` | VariantSets as OR-nodes, nested decisions, safety floor |
+| `supply_check.usda` | AND-node via Reference (all sub-tasks must resolve) |
+| `east_subtree.usda` | Payload-deferred lazy evaluation |
+| `multi_agent_demo.usda` | Multi-agent coordination via shared stage |
+| `agent_demo.py` | Traced search exercising Claims 1-4 |
+| `multi_agent_demo.py` | Claim 5 — coordination through composition |
+
+---
+
 ## Using with Claude Code
 
 This project is designed as infrastructure for AI agent cognition. Claude Code can drive the full build, test, and iteration cycle — and can itself act as an agent reasoning through the search framework.
@@ -401,16 +447,17 @@ ruff check src/ tests/
 
 ### Test Coverage by Module
 
-| Test File | Module | Tests | Requires USD |
-|-----------|--------|-------|-------------|
-| `test_engine.py` | `engine.py` | 6 | Yes |
-| `test_decisions.py` | `decisions.py` | 6 | Yes |
-| `test_decomposition.py` | `decomposition.py` | 7 | Partially (3 pure-Python) |
-| `test_cache.py` | `cache.py` | 7 | Partially (5 pure-Python) |
-| `test_safety.py` | `safety.py` | 5 | Yes |
-| `test_coordination.py` | `coordination.py` | 8 | Yes |
-| `test_strategies.py` | `strategies.py` | 10 | No (pure Python) |
-| `test_objectives.py` | `objectives.py` | 10 | No (pure Python) |
+| Test File | Module | Tests | Pure-Python | Requires USD |
+|-----------|--------|-------|-------------|-------------|
+| `test_engine.py` | `engine.py` | 6 | 0 | 6 |
+| `test_decisions.py` | `decisions.py` | 6 | 0 | 6 |
+| `test_decomposition.py` | `decomposition.py` | 9 | 5 | 4 |
+| `test_cache.py` | `cache.py` | 12 | 10 | 2 |
+| `test_safety.py` | `safety.py` | 9 | 4 | 5 |
+| `test_coordination.py` | `coordination.py` | 9 | 5 | 4 |
+| `test_strategies.py` | `strategies.py` | 10 | 10 | 0 |
+| `test_objectives.py` | `objectives.py` | 10 | 10 | 0 |
+| **Total** | | **71** | **44** | **27** |
 
 ### Benchmark Suite
 
@@ -452,7 +499,8 @@ These constraints are enforced across the codebase. Violating any of them produc
 - [x] Thread-safe multi-agent coordination
 - [x] 3 search strategies
 - [x] CLI tool
-- [x] 51 tests + 3 benchmark suites
+- [x] 71 tests (44 pure-Python, 27 USD-integration) + 3 benchmark suites
+- [x] Agent demo with traced search proving all 5 patent claims
 - [ ] Cross-process multi-agent coordination (v0.2)
 - [ ] MCTS strategy with UCB1 (v0.2)
 - [ ] REST API via FastAPI (v0.2)

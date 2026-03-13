@@ -71,11 +71,22 @@ class TranspositionCache:
                     selections.append((str(current.GetPath()), name, sel))
             current = current.GetParent()
 
-        # Include the prim path in the key even for ancestors_only, so that
-        # two sibling prims with identical ancestor context get distinct keys.
-        prefix = str(prim_path)
-        selections.sort()
-        raw = prefix + "||" + "|".join(f"{p}:{n}={v}" for p, n, v in selections)
+        return self.make_key_from_selections(str(prim_path), selections)
+
+    @staticmethod
+    def make_key_from_selections(
+        prim_path: str,
+        selections: list[tuple[str, str, str]],
+    ) -> str:
+        """Compute a cache key from raw selection data (no USD dependency).
+
+        *prim_path* is the path of the prim being keyed.  *selections* is a
+        list of ``(ancestor_path, vset_name, variant_name)`` triples.  The
+        triples are sorted internally so that identical selection sets always
+        produce the same key regardless of insertion order.
+        """
+        sorted_sels = sorted(selections)
+        raw = prim_path + "||" + "|".join(f"{p}:{n}={v}" for p, n, v in sorted_sels)
         return hashlib.sha256(raw.encode()).hexdigest()
 
     def hit_rate(self) -> float:

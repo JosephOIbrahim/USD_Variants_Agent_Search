@@ -4,6 +4,40 @@ from __future__ import annotations
 from usd_search.decomposition import ANDORDecomposer
 from usd_search.types import NodeType
 
+# ── Mock-based classify tests (no USD) ─────────────────────────────
+
+
+class _MockVariantSets:
+    """Minimal mock for Usd.VariantSets."""
+
+    def __init__(self, names: list[str]) -> None:
+        self._names = names
+
+    def GetNames(self):  # noqa: N802
+        return self._names
+
+
+class _MockPrimForClassify:
+    """Minimal mock for Usd.Prim with configurable VariantSets."""
+
+    def __init__(self, vset_names: list[str] | None = None) -> None:
+        self._vsets = _MockVariantSets(vset_names or [])
+
+    def GetVariantSets(self):  # noqa: N802
+        return self._vsets
+
+
+class TestClassifyPure:
+    """Pure-Python tests for AND/OR classification — no USD required."""
+
+    def test_classify_or_with_variantsets(self) -> None:
+        prim = _MockPrimForClassify(["direction", "strategy"])
+        assert ANDORDecomposer.classify(prim) is NodeType.OR
+
+    def test_classify_and_without_variantsets(self) -> None:
+        prim = _MockPrimForClassify([])
+        assert ANDORDecomposer.classify(prim) is NodeType.AND
+
 
 class TestANDORDecomposer:
     def test_classify_or_node(self, simple_decision_stage: str) -> None:

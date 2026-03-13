@@ -16,6 +16,52 @@ if TYPE_CHECKING:
 from usd_search.cache import TranspositionCache
 
 
+class TestCacheKeyLogic:
+    """Pure-Python tests for cache key computation — no USD required."""
+
+    def test_deterministic(self) -> None:
+        """Same inputs must produce the same key every time."""
+        cache = TranspositionCache()
+        sels = [("/Root", "direction", "north"), ("/Root/Sub", "tactic", "flank")]
+        k1 = cache.make_key_from_selections("/Root/Sub", sels)
+        k2 = cache.make_key_from_selections("/Root/Sub", sels)
+        assert k1 == k2
+
+    def test_different_ancestors_produce_different_keys(self) -> None:
+        """Different ancestor selections with the same local name ≠ same key.
+
+        This mirrors the critical constraint-4 collision test but in pure Python.
+        """
+        cache = TranspositionCache()
+        sels_fast = [("/Root", "mode", "fast"), ("/Root/Child", "level", "high")]
+        sels_slow = [("/Root", "mode", "slow"), ("/Root/Child", "level", "high")]
+        key_fast = cache.make_key_from_selections("/Root/Child", sels_fast)
+        key_slow = cache.make_key_from_selections("/Root/Child", sels_slow)
+        assert key_fast != key_slow
+
+    def test_order_independent(self) -> None:
+        """Selections given in any order must produce the same key."""
+        cache = TranspositionCache()
+        sels_a = [("/Root/Sub", "tactic", "flank"), ("/Root", "strategy", "agg")]
+        sels_b = [("/Root", "strategy", "agg"), ("/Root/Sub", "tactic", "flank")]
+        assert cache.make_key_from_selections("/Root/Sub", sels_a) == \
+               cache.make_key_from_selections("/Root/Sub", sels_b)
+
+    def test_different_prim_paths_produce_different_keys(self) -> None:
+        """Two sibling prims with identical selections must get distinct keys."""
+        cache = TranspositionCache()
+        sels = [("/Root", "direction", "north")]
+        k1 = cache.make_key_from_selections("/Root/A", sels)
+        k2 = cache.make_key_from_selections("/Root/B", sels)
+        assert k1 != k2
+
+    def test_empty_selections(self) -> None:
+        """A prim with no ancestor selections still gets a valid key."""
+        cache = TranspositionCache()
+        key = cache.make_key_from_selections("/Leaf", [])
+        assert isinstance(key, str) and len(key) > 0
+
+
 class TestTranspositionCache:
     def test_basic_put_get(self) -> None:
         cache = TranspositionCache()

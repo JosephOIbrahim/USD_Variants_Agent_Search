@@ -3,6 +3,68 @@ from __future__ import annotations
 
 from usd_search.safety import SpecializesSafetyFloor
 
+# ── Mock-based validation tests (no USD) ───────────────────────────
+
+
+class _MockAttr:
+    def __init__(self, value: float | None = None, authored: bool = True) -> None:
+        self._value = value
+        self._authored = authored
+
+    def HasAuthoredValue(self) -> bool:  # noqa: N802
+        return self._authored
+
+    def Get(self) -> float | None:  # noqa: N802
+        return self._value
+
+
+class _MockPrim:
+    def __init__(self, attrs: dict[str, float | _MockAttr | None] | None = None) -> None:
+        self._attrs = attrs or {}
+
+    def GetAttribute(self, name: str) -> _MockAttr | None:  # noqa: N802
+        if name in self._attrs:
+            val = self._attrs[name]
+            if isinstance(val, _MockAttr):
+                return val
+            return _MockAttr(val)
+        return None
+
+
+_STAGE = object()
+
+
+class TestSafetyFloorPure:
+    """Pure-Python tests for safety validation logic — no USD required."""
+
+    def test_validate_passes_when_above_floor(self) -> None:
+        safety = SpecializesSafetyFloor()
+        safety._floors = {"health": 0.3}
+        prim = _MockPrim({"health": 0.8})
+        assert safety.validate(_STAGE, prim) is True
+        assert safety.get_violations(_STAGE, prim) == []
+
+    def test_validate_fails_when_below_floor(self) -> None:
+        safety = SpecializesSafetyFloor()
+        safety._floors = {"health": 0.3}
+        prim = _MockPrim({"health": 0.2})
+        assert safety.validate(_STAGE, prim) is False
+        violations = safety.get_violations(_STAGE, prim)
+        assert len(violations) == 1
+        assert "health" in violations[0]
+
+    def test_validate_fails_when_attr_missing(self) -> None:
+        safety = SpecializesSafetyFloor()
+        safety._floors = {"health": 0.3}
+        prim = _MockPrim({})
+        assert safety.validate(_STAGE, prim) is False
+
+    def test_validate_passes_when_no_floors(self) -> None:
+        safety = SpecializesSafetyFloor()
+        safety._floors = {}
+        prim = _MockPrim({"anything": 0.1})
+        assert safety.validate(_STAGE, prim) is True
+
 
 class TestSpecializesSafetyFloor:
     def test_load_floors(self, safety_stage: str) -> None:

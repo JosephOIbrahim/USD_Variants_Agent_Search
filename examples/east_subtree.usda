@@ -1,0 +1,23 @@
+#usda 1.0
+(
+    doc = "Payload-deferred deep branch for eastward exploration."
+)
+
+def Xform "deep_plan" (
+    prepend variantSets = "action"
+)
+{
+    double score = 0.42
+    double health = 0.5
+
+    variantSet "action" = {
+        "explore" {
+            double score = 0.42
+            double health = 0.5
+        }
+        "trade" {
+            double score = 0.38
+            double health = 0.7
+        }
+    }
+}

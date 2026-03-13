@@ -16,8 +16,6 @@ from usd_search.coordination import (
 )
 from usd_search.types import SearchResult
 
-pxr = pytest.importorskip("pxr", reason="usd-core not installed")
-
 
 @pytest.fixture()
 def shared_lock() -> threading.Lock:
@@ -28,6 +26,7 @@ def shared_lock() -> threading.Lock:
 @pytest.fixture()
 def shared_stage(tmp_path: Path):
     """Create a shared in-memory stage for coordination tests."""
+    pytest.importorskip("pxr", reason="usd-core not installed")
     from pxr import Usd
 
     path = str(tmp_path / "coordination.usda")
@@ -39,6 +38,8 @@ def shared_stage(tmp_path: Path):
 
 
 class TestAgentCoordinator:
+    """Tests that require a real USD stage for coordination operations."""
+
     def test_claim_branch(self, shared_stage, shared_lock) -> None:
         coord = AgentCoordinator(shared_stage, "agent_0", lock=shared_lock)
         assert coord.claim_branch("color", "red") is True
@@ -79,6 +80,10 @@ class TestAgentCoordinator:
         scores = sorted(r.score for r in results_a)
         assert scores[0] == pytest.approx(0.7)
         assert scores[1] == pytest.approx(0.9)
+
+
+class TestMergeResults:
+    """Pure-Python tests for result merging — no USD required."""
 
     def test_merge_results(self) -> None:
         results = [

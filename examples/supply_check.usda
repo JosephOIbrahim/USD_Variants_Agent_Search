@@ -1,0 +1,11 @@
+#usda 1.0
+(
+    doc = "AND-node subtask: supply availability check. Referenced by the north branch."
+)
+
+def Xform "supply"
+{
+    double score = 0.90
+    token status = "available"
+    int units = 50
+}
