@@ -24,10 +24,15 @@ class AgentCoordinator:
     on prims under ``/coordination/results/<agent_id>``.
     """
 
-    def __init__(self, shared_stage: "Usd.Stage", agent_id: str) -> None:
+    def __init__(
+        self,
+        shared_stage: "Usd.Stage",
+        agent_id: str,
+        lock: threading.Lock | None = None,
+    ) -> None:
         self._stage = shared_stage
         self._agent_id = agent_id
-        self._lock = threading.Lock()
+        self._lock = lock or threading.Lock()
         self._claimed: set[tuple[str, str]] = set()
 
     # ------------------------------------------------------------------

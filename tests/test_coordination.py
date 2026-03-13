@@ -1,6 +1,7 @@
 """Tests for multi-agent coordination."""
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
 import pytest
@@ -17,6 +18,12 @@ pxr = pytest.importorskip("pxr", reason="usd-core not installed")
 
 
 @pytest.fixture()
+def shared_lock() -> threading.Lock:
+    """A single lock shared by all coordinators in a test."""
+    return threading.Lock()
+
+
+@pytest.fixture()
 def shared_stage(tmp_path: Path):
     """Create a shared in-memory stage for coordination tests."""
     from pxr import Usd
@@ -30,19 +37,19 @@ def shared_stage(tmp_path: Path):
 
 
 class TestAgentCoordinator:
-    def test_claim_branch(self, shared_stage) -> None:
-        coord = AgentCoordinator(shared_stage, "agent_0")
+    def test_claim_branch(self, shared_stage, shared_lock) -> None:
+        coord = AgentCoordinator(shared_stage, "agent_0", lock=shared_lock)
         assert coord.claim_branch("color", "red") is True
 
-    def test_claim_branch_conflict(self, shared_stage) -> None:
-        coord_a = AgentCoordinator(shared_stage, "agent_a")
-        coord_b = AgentCoordinator(shared_stage, "agent_b")
+    def test_claim_branch_conflict(self, shared_stage, shared_lock) -> None:
+        coord_a = AgentCoordinator(shared_stage, "agent_a", lock=shared_lock)
+        coord_b = AgentCoordinator(shared_stage, "agent_b", lock=shared_lock)
 
         assert coord_a.claim_branch("color", "red") is True
         assert coord_b.claim_branch("color", "red") is False
 
-    def test_publish_and_poll_results(self, shared_stage) -> None:
-        coord = AgentCoordinator(shared_stage, "agent_0")
+    def test_publish_and_poll_results(self, shared_stage, shared_lock) -> None:
+        coord = AgentCoordinator(shared_stage, "agent_0", lock=shared_lock)
         result = SearchResult(
             score=0.85,
             path=(("color", "blue"),),
@@ -55,9 +62,9 @@ class TestAgentCoordinator:
         assert len(results) >= 1
         assert any(r.score == pytest.approx(0.85) for r in results)
 
-    def test_multi_agent_publish_and_poll(self, shared_stage) -> None:
-        coord_a = AgentCoordinator(shared_stage, "agent_a")
-        coord_b = AgentCoordinator(shared_stage, "agent_b")
+    def test_multi_agent_publish_and_poll(self, shared_stage, shared_lock) -> None:
+        coord_a = AgentCoordinator(shared_stage, "agent_a", lock=shared_lock)
+        coord_b = AgentCoordinator(shared_stage, "agent_b", lock=shared_lock)
 
         coord_a.publish_result(SearchResult(score=0.7, path=(("x", "1"),)))
         coord_b.publish_result(SearchResult(score=0.9, path=(("x", "2"),)))

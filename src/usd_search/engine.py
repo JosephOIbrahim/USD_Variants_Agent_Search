@@ -1,6 +1,7 @@
 """Core composition search engine — the full 7-step search cycle."""
 from __future__ import annotations
 
+import logging
 import time
 from typing import TYPE_CHECKING
 
@@ -12,6 +13,8 @@ from usd_search.types import NodeType, ObjectiveFunction, SafetyValidator, Searc
 
 if TYPE_CHECKING:
     from pxr import Sdf, Usd
+
+logger = logging.getLogger(__name__)
 
 
 class CompositionSearchEngine:
@@ -76,13 +79,13 @@ class CompositionSearchEngine:
 
         result = self._search_recursive(stage, prim, objective, depth=0)
 
-        # Optionally publish the winning result as a layer.
+        # Publish the winning result as a layer.
         resolved_layer: str | None = None
         try:
             layer = self._publish_result(stage, result)
             resolved_layer = layer.identifier
         except Exception:
-            pass
+            logger.warning("Failed to publish search result to session layer", exc_info=True)
 
         return SearchResult(
             score=result.score,
@@ -131,8 +134,12 @@ class CompositionSearchEngine:
         node_type = self._decomposer.classify(prim)
 
         # Step 3: Check transposition cache
+        # For OR-nodes, use ancestors_only=True because the prim's own
+        # selections are about to be enumerated (stale local selection
+        # must not contaminate the key).
         if self._config.enable_transposition:
-            cache_key = self._cache_key(stage, prim)
+            is_or_node = node_type is NodeType.OR
+            cache_key = self._cache.make_key(prim, ancestors_only=is_or_node)
             cached = self._cache.get(cache_key)
             if cached is not None:
                 return SearchResult(
@@ -184,15 +191,14 @@ class CompositionSearchEngine:
                     child_result = self._search_recursive(stage, child, objective, depth + 1)
                     child_results.append(child_result)
 
-                # Combine child scores with AND semantics (all children matter)
+                # Combine: AND semantics for children (hardest child dominates).
                 if child_results:
                     child_scores = [r.score for r in child_results]
                     combined_child_score = self._decomposer.propagate_value(
                         NodeType.AND, child_scores
                     )
-                    # The node score is the average of its own score and the
-                    # combined child score, giving weight to both.
-                    node_score = (current_score + combined_child_score) / 2.0
+                    # AND-node composition: the bottleneck determines the score.
+                    node_score = min(current_score, combined_child_score)
                 else:
                     node_score = current_score
 
@@ -216,18 +222,17 @@ class CompositionSearchEngine:
                     best_result = candidate
 
             # Restore original selection (backtrack — O(1)).
+            # S4 fix: handle empty original selection correctly.
+            vset_obj = prim.GetVariantSets().GetVariantSet(vset_name)
             if original_selection:
-                prim.GetVariantSets().GetVariantSet(vset_name).SetVariantSelection(
-                    original_selection
-                )
+                vset_obj.SetVariantSelection(original_selection)
+            else:
+                vset_obj.ClearVariantSelection()
 
-        # Cache the best score.
+        # Cache the best score under the ancestors-only key.
+        # No need to re-select variants — the key excludes local selections.
         if self._config.enable_transposition:
-            # Re-select best to get its cache key.
-            if best_result.path:
-                first_vset, first_variant = best_result.path[0]
-                self._enumerator.select(prim, first_vset, first_variant)
-            cache_key = self._cache_key(stage, prim)
+            cache_key = self._cache.make_key(prim, ancestors_only=True)
             self._cache.put(cache_key, best_result.score)
 
         return best_result
@@ -250,7 +255,7 @@ class CompositionSearchEngine:
             # Leaf node — just evaluate.
             score = objective(stage, prim)
             if self._config.enable_transposition:
-                key = self._cache_key(stage, prim)
+                key = self._cache.make_key(prim)
                 self._cache.put(key, score)
             return SearchResult(
                 score=score, path=(), depth=depth, nodes_evaluated=self._nodes_evaluated
@@ -265,11 +270,12 @@ class CompositionSearchEngine:
         child_scores = [r.score for r in child_results]
         combined = self._decomposer.propagate_value(NodeType.AND, child_scores)
 
+        # AND composition: the bottleneck determines the score.
         own_score = objective(stage, prim)
-        final_score = (own_score + combined) / 2.0 if child_scores else own_score
+        final_score = min(own_score, combined) if child_scores else own_score
 
         if self._config.enable_transposition:
-            key = self._cache_key(stage, prim)
+            key = self._cache.make_key(prim)
             self._cache.put(key, final_score)
 
         return SearchResult(

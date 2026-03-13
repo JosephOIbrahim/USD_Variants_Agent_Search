@@ -1,7 +1,6 @@
 """Search strategies for traversing the variant decision space."""
 from __future__ import annotations
 
-import random
 
 
 class DepthFirstStrategy:

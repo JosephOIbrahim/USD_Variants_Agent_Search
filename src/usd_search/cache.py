@@ -46,28 +46,36 @@ class TranspositionCache:
             self._cache.popitem(last=False)
         self._cache[key] = value
 
-    def make_key(self, prim: "Usd.Prim") -> str:
+    def make_key(self, prim: "Usd.Prim", *, ancestors_only: bool = False) -> str:
         """Build a deterministic hash from the variant selections on *prim*
         and all of its ancestors up to the pseudo-root.
 
-        The key is order-independent with respect to *which* ancestor
-        contributed a given selection, but the (vset, variant) pairs are
-        sorted so that two identical selection sets always hash identically.
+        When *ancestors_only* is ``True``, the prim's own variant selections
+        are excluded from the key.  Use this for OR-nodes where the prim's
+        selections are being enumerated — the key should capture only the
+        ancestor context, not the current (stale) local selection.
+
+        The (path, vset, variant) triples are sorted so that two identical
+        selection sets always hash identically regardless of traversal order.
         """
         from pxr import Sdf, Usd  # noqa: F811 — runtime import
 
         selections: list[tuple[str, str, str]] = []
-        current: Usd.Prim | None = prim
+        prim_path = prim.GetPath()
+        current: Usd.Prim | None = prim if not ancestors_only else prim.GetParent()
         while current and current.GetPath() != Sdf.Path("/"):
             vsets = current.GetVariantSets()
-            for name in vsets.GetNames():
+            for name in sorted(vsets.GetNames()):
                 sel = vsets.GetVariantSelection(name)
                 if sel:
                     selections.append((str(current.GetPath()), name, sel))
             current = current.GetParent()
 
+        # Include the prim path in the key even for ancestors_only, so that
+        # two sibling prims with identical ancestor context get distinct keys.
+        prefix = str(prim_path)
         selections.sort()
-        raw = "|".join(f"{p}:{n}={v}" for p, n, v in selections)
+        raw = prefix + "||" + "|".join(f"{p}:{n}={v}" for p, n, v in selections)
         return hashlib.sha256(raw.encode()).hexdigest()
 
     def hit_rate(self) -> float:
