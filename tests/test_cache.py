@@ -6,9 +6,12 @@ different cache keys and different scores.
 """
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 from usd_search.cache import TranspositionCache
 
@@ -50,7 +53,7 @@ class TestTranspositionCache:
     def test_make_key_includes_prim_path(self, tmp_path: Path) -> None:
         """make_key should include the prim path in the key."""
         pytest.importorskip("pxr", reason="usd-core not installed")
-        from pxr import Sdf, Usd
+        from pxr import Usd
 
         path = str(tmp_path / "test.usda")
         stage = Usd.Stage.CreateNew(path)

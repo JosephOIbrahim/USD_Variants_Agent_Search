@@ -25,11 +25,11 @@ class SpecializesSafetyFloor:
     # Floor loading
     # ------------------------------------------------------------------
 
-    def load_floors(self, stage: "Usd.Stage") -> None:
+    def load_floors(self, stage: Usd.Stage) -> None:
         """Read all float attributes from the floor prim and cache them as
         minimum-bound constraints.
         """
-        from pxr import Sdf, Usd  # noqa: F811 — runtime import
+        from pxr import Sdf  # noqa: F811 — runtime import
 
         floor_prim = stage.GetPrimAtPath(Sdf.Path(self._floor_prim_path))
         if not floor_prim or not floor_prim.IsValid():
@@ -47,11 +47,11 @@ class SpecializesSafetyFloor:
     # Validation
     # ------------------------------------------------------------------
 
-    def validate(self, stage: "Usd.Stage", prim: "Usd.Prim") -> bool:
+    def validate(self, stage: Usd.Stage, prim: Usd.Prim) -> bool:
         """Return ``True`` if *prim* meets all safety-floor constraints."""
         return len(self.get_violations(stage, prim)) == 0
 
-    def get_violations(self, stage: "Usd.Stage", prim: "Usd.Prim") -> list[str]:
+    def get_violations(self, stage: Usd.Stage, prim: Usd.Prim) -> list[str]:
         """Return a list of human-readable violation descriptions.
 
         Each entry describes which attribute fell below its floor.

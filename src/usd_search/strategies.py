@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 
-
 class DepthFirstStrategy:
     """Select the first candidate — equivalent to depth-first traversal."""
 

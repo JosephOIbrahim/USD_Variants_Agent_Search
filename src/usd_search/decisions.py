@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Generator
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from collections.abc import Generator
+
     from pxr import Usd
 
 
@@ -20,7 +22,7 @@ class VariantSetEnumerator:
     # ------------------------------------------------------------------
 
     @staticmethod
-    def enumerate_decisions(prim: "Usd.Prim") -> list[tuple[str, list[str]]]:
+    def enumerate_decisions(prim: Usd.Prim) -> list[tuple[str, list[str]]]:
         """Return a list of ``(vset_name, [variant_name, ...])`` for every
         VariantSet defined on *prim*.
 
@@ -39,7 +41,7 @@ class VariantSetEnumerator:
     # ------------------------------------------------------------------
 
     @staticmethod
-    def select(prim: "Usd.Prim", vset_name: str, variant_name: str) -> None:
+    def select(prim: Usd.Prim, vset_name: str, variant_name: str) -> None:
         """Set the variant selection for *vset_name* on *prim*.
 
         This is an O(1) operation — USD merely updates the selection opinion
@@ -59,7 +61,7 @@ class VariantSetEnumerator:
     # ------------------------------------------------------------------
 
     @staticmethod
-    def get_current_selections(prim: "Usd.Prim") -> dict[str, str]:
+    def get_current_selections(prim: Usd.Prim) -> dict[str, str]:
         """Return a mapping of ``{vset_name: selected_variant}`` for all
         VariantSets on *prim* that currently have a selection.
         """
@@ -78,7 +80,7 @@ class VariantSetEnumerator:
     @staticmethod
     @contextmanager
     def iterate_variants(
-        prim: "Usd.Prim", vset_name: str
+        prim: Usd.Prim, vset_name: str
     ) -> Generator[Generator[str, None, None], None, None]:
         """Context manager that yields a generator of variant names.
 

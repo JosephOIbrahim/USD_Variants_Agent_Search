@@ -1,8 +1,6 @@
 """Tests for safety constraint enforcement."""
 from __future__ import annotations
 
-import pytest
-
 from usd_search.safety import SpecializesSafetyFloor
 
 
@@ -60,7 +58,7 @@ class TestSpecializesSafetyFloor:
 
     def test_get_violations_missing_attr(self, safety_stage: str) -> None:
         """If the prim lacks a floor-constrained attribute, it's a violation."""
-        from pxr import Sdf, Usd
+        from pxr import Usd
 
         stage = Usd.Stage.Open(safety_stage)
         safety = SpecializesSafetyFloor()

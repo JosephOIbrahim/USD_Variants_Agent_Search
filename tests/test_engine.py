@@ -94,7 +94,7 @@ class TestCompositionSearchEngine:
         engine = CompositionSearchEngine(config=config)
 
         result1 = engine.search(simple_decision_stage, "/Root", objective)
-        nodes1 = result1.nodes_evaluated
+        _ = result1.nodes_evaluated
 
         # Second search — cache was cleared in engine.search(), so we directly
         # verify the cache object was populated after the first search.

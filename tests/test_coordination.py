@@ -2,15 +2,17 @@
 from __future__ import annotations
 
 import threading
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 from usd_search.coordination import (
     AgentCoordinator,
     DynamicStealPartition,
     RoundRobinPartition,
-    ScoreBasedPartition,
 )
 from usd_search.types import SearchResult
 

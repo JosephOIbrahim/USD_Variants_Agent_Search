@@ -1,8 +1,6 @@
 """Tests for AND/OR decomposition."""
 from __future__ import annotations
 
-import pytest
-
 from usd_search.decomposition import ANDORDecomposer
 from usd_search.types import NodeType
 
@@ -47,7 +45,7 @@ class TestANDORDecomposer:
 
     def test_build_tree(self, and_or_stage: str) -> None:
         """build_tree should produce a correct tree structure."""
-        from pxr import Sdf, Usd
+        from pxr import Usd
 
         stage = Usd.Stage.Open(and_or_stage)
         decomposer = ANDORDecomposer()
@@ -64,7 +62,7 @@ class TestANDORDecomposer:
 
     def test_build_tree_invalid_path(self, simple_decision_stage: str) -> None:
         """build_tree on an invalid path should return an empty AND node."""
-        from pxr import Sdf, Usd
+        from pxr import Usd
 
         stage = Usd.Stage.Open(simple_decision_stage)
         decomposer = ANDORDecomposer()

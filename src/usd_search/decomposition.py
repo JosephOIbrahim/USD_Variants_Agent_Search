@@ -23,7 +23,7 @@ class ANDORDecomposer:
     # ------------------------------------------------------------------
 
     @staticmethod
-    def classify(prim: "Usd.Prim") -> NodeType:
+    def classify(prim: Usd.Prim) -> NodeType:
         """Return :attr:`NodeType.OR` if *prim* has any VariantSets,
         otherwise :attr:`NodeType.AND`.
 
@@ -59,7 +59,7 @@ class ANDORDecomposer:
     # Tree construction
     # ------------------------------------------------------------------
 
-    def build_tree(self, stage: "Usd.Stage", root_path: str) -> dict[str, Any]:
+    def build_tree(self, stage: Usd.Stage, root_path: str) -> dict[str, Any]:
         """Recursively build an AND/OR tree rooted at *root_path*.
 
         Each node is a dict::

@@ -9,7 +9,15 @@ from usd_search.cache import TranspositionCache
 from usd_search.decisions import VariantSetEnumerator
 from usd_search.decomposition import ANDORDecomposer
 from usd_search.pruning import PayloadManager
-from usd_search.types import NodeType, ObjectiveFunction, SafetyValidator, SearchConfig, SearchResult
+from usd_search.strategies import DepthFirstStrategy
+from usd_search.types import (
+    NodeType,
+    ObjectiveFunction,
+    SafetyValidator,
+    SearchConfig,
+    SearchResult,
+    SearchStrategy,
+)
 
 if TYPE_CHECKING:
     from pxr import Sdf, Usd
@@ -38,9 +46,11 @@ class CompositionSearchEngine:
         self,
         config: SearchConfig | None = None,
         safety_validator: SafetyValidator | None = None,
+        strategy: SearchStrategy | None = None,
     ) -> None:
         self._config = config or SearchConfig()
         self._safety = safety_validator
+        self._strategy = strategy or DepthFirstStrategy()
         self._cache = TranspositionCache()
         self._payload_mgr = PayloadManager(budget_mb=self._config.payload_budget_mb)
         self._decomposer = ANDORDecomposer()
@@ -101,8 +111,8 @@ class CompositionSearchEngine:
 
     def _search_recursive(
         self,
-        stage: "Usd.Stage",
-        prim: "Usd.Prim",
+        stage: Usd.Stage,
+        prim: Usd.Prim,
         objective: ObjectiveFunction,
         depth: int,
     ) -> SearchResult:
@@ -164,26 +174,34 @@ class CompositionSearchEngine:
         for vset_name, variant_names in decisions:
             branch_count = 0
             original_selection = prim.GetVariantSets().GetVariantSelection(vset_name)
+            candidates = [(vset_name, vn) for vn in variant_names]
 
-            for variant_name in variant_names:
-                if branch_count >= self._config.max_branches:
-                    break
-
+            while candidates and branch_count < self._config.max_branches:
                 # Check timeout
-                if time.monotonic() - self._start_time >= self._config.timeout_seconds:
+                elapsed = time.monotonic() - self._start_time
+                if elapsed >= self._config.timeout_seconds:
                     break
+
+                budget_remaining = self._config.timeout_seconds - elapsed
+                _, variant_name = self._strategy.select_next(
+                    list(candidates), depth, budget_remaining
+                )
+                candidates.remove((vset_name, variant_name))
+                branch_count += 1
 
                 # Step 7a: Select variant (O(1) reselection)
                 self._enumerator.select(prim, vset_name, variant_name)
-                branch_count += 1
 
                 # Step 5: Evaluate
                 current_score = objective(stage, prim)
 
+                # Feed score back to strategy (BestFirst uses this)
+                if hasattr(self._strategy, 'record'):
+                    self._strategy.record(vset_name, variant_name, current_score)
+
                 # Step 6: Safety check
-                if self._config.enable_safety and self._safety is not None:
-                    if not self._safety.validate(stage, prim):
-                        continue  # skip unsafe configurations
+                if self._config.enable_safety and self._safety is not None and not self._safety.validate(stage, prim):
+                    continue  # skip unsafe configurations
 
                 # Step 7b: Recurse into children
                 child_results: list[SearchResult] = []
@@ -243,8 +261,8 @@ class CompositionSearchEngine:
 
     def _handle_and_node_or_leaf(
         self,
-        stage: "Usd.Stage",
-        prim: "Usd.Prim",
+        stage: Usd.Stage,
+        prim: Usd.Prim,
         objective: ObjectiveFunction,
         depth: int,
         node_type: NodeType,
@@ -283,18 +301,10 @@ class CompositionSearchEngine:
         )
 
     # ------------------------------------------------------------------
-    # Cache key
-    # ------------------------------------------------------------------
-
-    def _cache_key(self, stage: "Usd.Stage", prim: "Usd.Prim") -> str:
-        """Hash all variant selections on *prim* and its ancestors."""
-        return self._cache.make_key(prim)
-
-    # ------------------------------------------------------------------
     # Payload loading
     # ------------------------------------------------------------------
 
-    def _load_payloads_if_needed(self, stage: "Usd.Stage", prim: "Usd.Prim") -> None:
+    def _load_payloads_if_needed(self, stage: Usd.Stage, prim: Usd.Prim) -> None:
         """Budget-aware payload loading."""
         prim_path = str(prim.GetPath())
         self._payload_mgr.load_if_needed(stage, prim_path)
@@ -303,7 +313,7 @@ class CompositionSearchEngine:
     # Result publishing
     # ------------------------------------------------------------------
 
-    def _publish_result(self, stage: "Usd.Stage", result: SearchResult) -> "Sdf.Layer":
+    def _publish_result(self, stage: Usd.Stage, result: SearchResult) -> Sdf.Layer:
         """Encode the search result as attributes on a session-layer prim."""
         from pxr import Sdf  # noqa: F811
 

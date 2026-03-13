@@ -26,7 +26,7 @@ class AgentCoordinator:
 
     def __init__(
         self,
-        shared_stage: "Usd.Stage",
+        shared_stage: Usd.Stage,
         agent_id: str,
         lock: threading.Lock | None = None,
     ) -> None:
@@ -71,7 +71,7 @@ class AgentCoordinator:
     # Result publishing
     # ------------------------------------------------------------------
 
-    def publish_result(self, result: SearchResult) -> "Sdf.Layer":
+    def publish_result(self, result: SearchResult) -> Sdf.Layer:
         """Write *result* into the shared stage and return the session layer.
 
         Uses the session layer so results are non-destructive to the root layer.

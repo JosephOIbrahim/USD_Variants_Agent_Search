@@ -8,11 +8,22 @@ import time
 
 def _cmd_search(args: argparse.Namespace) -> None:
     """Run a composition search."""
-    from pxr import Sdf, Usd
+    try:
+        from pxr import Usd
+    except ImportError:
+        print("Error: usd-core is required for this command.", file=sys.stderr)
+        print("Install it with: pip install usd-core", file=sys.stderr)
+        print("Note: usd-core requires Python 3.10 or 3.11.", file=sys.stderr)
+        sys.exit(1)
 
     from usd_search.engine import CompositionSearchEngine
     from usd_search.objectives import AttributeObjective
     from usd_search.safety import SpecializesSafetyFloor
+    from usd_search.strategies import (
+        BestFirstStrategy,
+        DepthFirstStrategy,
+        IterativeDeepeningStrategy,
+    )
     from usd_search.types import SearchConfig
 
     config = SearchConfig(
@@ -27,7 +38,13 @@ def _cmd_search(args: argparse.Namespace) -> None:
         safety.load_floors(stage)
         del stage  # engine will re-open
 
-    engine = CompositionSearchEngine(config=config, safety_validator=safety)
+    strategy_map = {
+        "depth_first": DepthFirstStrategy,
+        "best_first": BestFirstStrategy,
+        "iterative_deepening": IterativeDeepeningStrategy,
+    }
+    strategy = strategy_map[args.strategy]()
+    engine = CompositionSearchEngine(config=config, safety_validator=safety, strategy=strategy)
     objective = AttributeObjective(args.objective)
 
     t0 = time.monotonic()
@@ -53,7 +70,13 @@ def _cmd_benchmark(args: argparse.Namespace) -> None:
 
 def _cmd_info(args: argparse.Namespace) -> None:
     """Print variant set information for a stage."""
-    from pxr import Sdf, Usd
+    try:
+        from pxr import Sdf, Usd
+    except ImportError:
+        print("Error: usd-core is required for this command.", file=sys.stderr)
+        print("Install it with: pip install usd-core", file=sys.stderr)
+        print("Note: usd-core requires Python 3.10 or 3.11.", file=sys.stderr)
+        sys.exit(1)
 
     from usd_search.decisions import VariantSetEnumerator
     from usd_search.decomposition import ANDORDecomposer
@@ -71,7 +94,7 @@ def _cmd_info(args: argparse.Namespace) -> None:
     decomposer = ANDORDecomposer()
     enumerator = VariantSetEnumerator()
 
-    def _print_tree(prim: "Usd.Prim", indent: int = 0) -> None:
+    def _print_tree(prim: Usd.Prim, indent: int = 0) -> None:
         prefix = "  " * indent
         ntype = decomposer.classify(prim)
         decisions = enumerator.enumerate_decisions(prim)
@@ -104,6 +127,10 @@ def main() -> None:
     )
     sp_search.add_argument("--max-depth", type=int, default=5, help="Maximum search depth")
     sp_search.add_argument("--timeout", type=float, default=30.0, help="Timeout in seconds")
+    sp_search.add_argument(
+        "--strategy", choices=["depth_first", "best_first", "iterative_deepening"],
+        default="depth_first", help="Search strategy"
+    )
     sp_search.set_defaults(func=_cmd_search)
 
     # --- benchmark ---

@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from pxr import Sdf, Usd
+    from pxr import Usd
 
 
 class PayloadManager:
@@ -26,14 +26,14 @@ class PayloadManager:
     # Public API
     # ------------------------------------------------------------------
 
-    def load_if_needed(self, stage: "Usd.Stage", prim_path: str) -> bool:
+    def load_if_needed(self, stage: Usd.Stage, prim_path: str) -> bool:
         """Load the payload at *prim_path* if it is not already loaded and
         the memory budget has not been exceeded.
 
         Returns ``True`` if the payload was loaded (or was already loaded),
         ``False`` if loading was skipped due to budget constraints.
         """
-        from pxr import Sdf, Usd  # noqa: F811 — runtime import
+        from pxr import Sdf  # noqa: F811 — runtime import
 
         if prim_path in self._loaded:
             return True
@@ -53,7 +53,7 @@ class PayloadManager:
         self._loaded.add(prim_path)
         return True
 
-    def unload(self, stage: "Usd.Stage", prim_path: str) -> None:
+    def unload(self, stage: Usd.Stage, prim_path: str) -> None:
         """Unload the payload at *prim_path* and reclaim its budget slot."""
         from pxr import Sdf  # noqa: F811 — runtime import
 

@@ -409,6 +409,8 @@ ruff check src/ tests/
 | `test_cache.py` | `cache.py` | 7 | Partially (5 pure-Python) |
 | `test_safety.py` | `safety.py` | 5 | Yes |
 | `test_coordination.py` | `coordination.py` | 8 | Yes |
+| `test_strategies.py` | `strategies.py` | 10 | No (pure Python) |
+| `test_objectives.py` | `objectives.py` | 10 | No (pure Python) |
 
 ### Benchmark Suite
 
@@ -450,7 +452,7 @@ These constraints are enforced across the codebase. Violating any of them produc
 - [x] Thread-safe multi-agent coordination
 - [x] 3 search strategies
 - [x] CLI tool
-- [x] 31 tests + 3 benchmark suites
+- [x] 51 tests + 3 benchmark suites
 - [ ] Cross-process multi-agent coordination (v0.2)
 - [ ] MCTS strategy with UCB1 (v0.2)
 - [ ] REST API via FastAPI (v0.2)

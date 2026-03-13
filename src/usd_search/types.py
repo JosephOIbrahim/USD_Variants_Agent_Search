@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import enum
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
@@ -47,6 +47,11 @@ class SearchConfig:
         enable_transposition: Whether to use transposition cache.
         enable_safety: Whether to enforce safety constraints.
         payload_budget_mb: Memory budget for payload loading in MB.
+
+    Note:
+        The search strategy is passed directly to the engine constructor
+        (like ``safety_validator``), not stored in this config.  See
+        :class:`SearchStrategy` and ``CompositionSearchEngine.__init__``.
     """
 
     max_depth: int = 5
@@ -62,16 +67,16 @@ class SearchConfig:
 class ObjectiveFunction(Protocol):
     """Protocol for objective functions that score a prim configuration."""
 
-    def __call__(self, stage: "Usd.Stage", prim: "Usd.Prim") -> float: ...
+    def __call__(self, stage: Usd.Stage, prim: Usd.Prim) -> float: ...
 
 
 @runtime_checkable
 class SafetyValidator(Protocol):
     """Protocol for safety validators that enforce constraints."""
 
-    def validate(self, stage: "Usd.Stage", prim: "Usd.Prim") -> bool: ...
+    def validate(self, stage: Usd.Stage, prim: Usd.Prim) -> bool: ...
 
-    def get_violations(self, stage: "Usd.Stage", prim: "Usd.Prim") -> list[str]: ...
+    def get_violations(self, stage: Usd.Stage, prim: Usd.Prim) -> list[str]: ...
 
 
 @runtime_checkable

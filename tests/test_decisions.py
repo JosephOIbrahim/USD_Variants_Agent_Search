@@ -72,7 +72,7 @@ class TestVariantSetEnumerator:
 
     def test_enumerate_empty_prim(self, simple_decision_stage: str) -> None:
         """A prim with no variant sets should return an empty list."""
-        from pxr import Sdf, Usd
+        from pxr import Usd
 
         stage = Usd.Stage.Open(simple_decision_stage)
         # Define a plain prim with no variant sets.

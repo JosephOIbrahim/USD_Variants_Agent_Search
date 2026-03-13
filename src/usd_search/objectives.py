@@ -16,7 +16,7 @@ class AttributeObjective:
     def __init__(self, attr_name: str) -> None:
         self._attr_name = attr_name
 
-    def __call__(self, stage: "Usd.Stage", prim: "Usd.Prim") -> float:
+    def __call__(self, stage: Usd.Stage, prim: Usd.Prim) -> float:
         attr = prim.GetAttribute(self._attr_name)
         if not attr or not attr.HasAuthoredValue():
             return 0.0
@@ -29,10 +29,10 @@ class AttributeObjective:
 class CompositeObjective:
     """Weighted sum of multiple objective functions."""
 
-    def __init__(self, objectives: list[tuple[float, "AttributeObjective | CompositeObjective | ThresholdObjective"]]) -> None:
+    def __init__(self, objectives: list[tuple[float, AttributeObjective | CompositeObjective | ThresholdObjective]]) -> None:
         self._objectives = objectives
 
-    def __call__(self, stage: "Usd.Stage", prim: "Usd.Prim") -> float:
+    def __call__(self, stage: Usd.Stage, prim: Usd.Prim) -> float:
         total = 0.0
         for weight, obj in self._objectives:
             total += weight * obj(stage, prim)
@@ -48,7 +48,7 @@ class ThresholdObjective:
         self._attr_name = attr_name
         self._threshold = threshold
 
-    def __call__(self, stage: "Usd.Stage", prim: "Usd.Prim") -> float:
+    def __call__(self, stage: Usd.Stage, prim: Usd.Prim) -> float:
         attr = prim.GetAttribute(self._attr_name)
         if not attr or not attr.HasAuthoredValue():
             return 0.0

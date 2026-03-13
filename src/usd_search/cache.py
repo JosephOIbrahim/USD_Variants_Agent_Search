@@ -46,7 +46,7 @@ class TranspositionCache:
             self._cache.popitem(last=False)
         self._cache[key] = value
 
-    def make_key(self, prim: "Usd.Prim", *, ancestors_only: bool = False) -> str:
+    def make_key(self, prim: Usd.Prim, *, ancestors_only: bool = False) -> str:
         """Build a deterministic hash from the variant selections on *prim*
         and all of its ancestors up to the pseudo-root.
 
@@ -58,7 +58,7 @@ class TranspositionCache:
         The (path, vset, variant) triples are sorted so that two identical
         selection sets always hash identically regardless of traversal order.
         """
-        from pxr import Sdf, Usd  # noqa: F811 — runtime import
+        from pxr import Sdf  # noqa: F811 — runtime import
 
         selections: list[tuple[str, str, str]] = []
         prim_path = prim.GetPath()
