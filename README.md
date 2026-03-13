@@ -1,71 +1,82 @@
 # USD Composition Search
 
-**Automatically find the best combination of variants in any USD scene.**
+**Use USD's composition system as structured memory for AI agents.**
 
-You already use VariantSets to organize choices in your scenes — material options, character rigs, lighting setups, LOD levels, simulation parameters. But as your scene grows, the number of possible combinations explodes. Five VariantSets with ten options each means 100,000 configurations. No one is clicking through all of those.
+AI agents need to explore possibilities. "What if I go north? What if I go north *and then* flank? What happens if I try a completely different plan?" Every decision branches into more decisions, and the agent needs to remember where it's been, backtrack instantly when a path is bad, and never violate its core safety rules — no matter what.
 
-This library treats your USD scene as what it already is — **a decision tree** — and searches it. You tell it what "best" means (highest quality? lowest render time? best physics score?), set your constraints (never drop below this safety threshold), and the engine explores your variant space automatically, returning the optimal combination it can find within your time and memory budget.
+Most agent frameworks build this from scratch: custom trees, custom state management, custom backtracking. But Pixar already solved this problem. **USD's composition engine — built to manage complex 3D scenes — turns out to be a near-perfect substrate for agent memory and decision exploration.**
 
-### What would I use this for?
+This library makes that connection explicit. It gives AI agents a structured memory scaffold where:
 
-- **Look-dev**: You have 12 material variants across 8 assets in a set. Which combination maximizes the art-direction score while keeping texture memory under budget?
-- **Game AI**: A character has 3 possible actions, each with 4 tactics. Which action/tactic chain produces the highest expected reward without violating safety constraints?
-- **Pipeline optimization**: Your render farm has VariantSets for quality, resolution, and denoiser. Find the cheapest configuration that stays above the quality floor.
-- **Robotics / simulation**: A USD-based digital twin encodes possible states as variants. Search the state space for optimal plans.
-- **Any "which combination is best?" problem** that lives in a USD stage.
+- **Every possible state the agent can consider** is a VariantSet selection
+- **Branching decisions** are nested VariantSets — choices within choices
+- **Switching between world-states is instant** — USD flips a pointer, not a copy
+- **Safety invariants can never be overridden** — Specializes provides a floor that survives all composition
+- **Knowledge loads on demand** — Payloads defer reasoning about irrelevant branches
+- **Multiple agents share one memory** — a single USD stage with thread-safe coordination
 
-### Why USD is secretly a search engine
+The composition engine *is* the search algorithm. The variant hierarchy *is* the decision tree. LIVRPS *is* the conflict resolver. You don't need to build any of this — you just need to structure your agent's world as a USD stage and point this engine at it.
 
-The magic is that **USD already solved the hard part.** When you call `SetVariantSelection`, USD doesn't copy your scene — it flips a pointer. Your entire scene reconfigures *instantly*, regardless of how many properties exist. A scene with 100 properties and a scene with 100,000 properties switch variants at the same speed.
+### What does "agent + variant = memory" actually mean?
 
-Traditional search has to copy the whole state, change it, evaluate it, then throw the copy away — and that gets slower as your scene gets bigger. USD doesn't have that problem:
+Think of it this way. An agent is deciding what to do. It has three options (go north, go south, go east), and each option has sub-options (flank, charge, retreat). In a traditional framework, you'd build a tree data structure, copy state at each node, evaluate, then somehow undo everything to try the next branch.
+
+In this framework, **the tree already exists in USD.** Each option is a variant. The agent "thinks about going north" by calling `SetVariantSelection("action", "north")` — the entire world reconfigures instantly to reflect that choice. The agent evaluates. Then it "changes its mind" by selecting "south" — another instant reconfiguration. No copies. No undo stack. No O(n) cleanup. Just a pointer flip, regardless of how complex the world-state is.
 
 ```
-Traditional search:  copy state -> modify -> evaluate -> throw away copy     (slow for big scenes)
-USD-native search:   flip variant pointer -> resolve -> flip again            (same speed, any scene size)
+Traditional agent:  copy world-state -> modify -> evaluate -> discard copy     (slower as state grows)
+USD-native agent:   select variant -> world resolves -> reselect               (same speed, any state size)
 ```
 
-This library rides that capability. It turns the composition engine you already use every day into a proper search algorithm — no copies, no export, no flattening.
+### The USD composition stack maps directly onto agent cognition
 
-### How it maps to what you already know
-
-| You already know this as... | The search engine sees it as... |
+| USD concept | What it means for an agent |
 |---|---|
-| **VariantSets** — pick a material, pick a rig | A choice point: try each option, keep the best |
-| **Nested VariantSets** — pick an action, *then* a tactic | A chain of decisions: choices inside choices |
-| **References** — assemble a set from multiple assets | A requirement: all the pieces must work together |
-| **Payloads** — load heavy data on demand | Lazy evaluation: don't load what you haven't chosen yet |
-| **Specializes** — fallback defaults that always apply | Safety floor: these values can never be violated |
+| **VariantSets** | Possible states the agent can consider — its "what if?" space |
+| **Nested VariantSets** | Contingent reasoning — "if I choose X, *then* what follows?" |
+| **References** | Compound beliefs — sub-problems that must all hold together |
+| **Payloads** | Deferred knowledge — don't reason about what isn't relevant yet |
+| **Inherits** | Shared evaluation — if two reasoning paths reach the same state, evaluate once |
+| **Specializes** | Invariant beliefs — ground truth the agent can never override, no matter what |
+| **LIVRPS ordering** | Deterministic conflict resolution — when layers of knowledge disagree, who wins? |
+
+### Who is this for?
+
+- **Agent developers** building planning, reasoning, or decision-making systems who want structured state-space search without reinventing backtracking and memoization
+- **Multi-agent systems** where agents need shared memory with deterministic conflict resolution
+- **Robotics / simulation** using USD-based digital twins — encode possible plans as variants, search for the optimal one
+- **Game AI** with decision trees that map naturally to nested VariantSets
+- **Anyone building AI on top of USD** who wants the composition engine to do more than manage geometry
 
 ---
 
 ## Architecture
 
-> The sections below are for engineers and TDs who want to understand the internals. If you just want to use the library, skip to [Quick Start](#quick-start).
+> The sections below are for engineers who want to understand the internals. If you just want to use the library, skip to [Quick Start](#quick-start).
 
 ### Formal mapping: USD arcs as search primitives
 
 | USD Arc | Search Role | Semantics |
 |---------|-------------|-----------|
-| **VariantSets** | OR-nodes | Agent chooses among discrete actions. Value = max(children). |
+| **VariantSets** | OR-nodes | Agent chooses among possible states. Value = max(children). |
 | **Nested VariantSets** | AND-OR trees | Sequential decisions with contingent plans. |
-| **References** | AND-nodes | Delegate to sub-stages. All must resolve. Value = min(children). |
+| **References** | AND-nodes | Sub-problems that must all resolve. Value = min(children). |
 | **Payloads** | Lazy evaluation | Don't load subtree until parent branch is selected. |
-| **Inherits** | Transposition table | Shared substates resolved once, cached. |
-| **Specializes** | Safety floor | Lowest-priority defaults that survive all overrides. |
+| **Inherits** | Transposition table | Shared substates resolved once, cached across paths. |
+| **Specializes** | Safety floor | Invariant constraints that survive all overrides. |
 
 ### The 7-Step Search Cycle
 
-For every node in the decision tree, the engine runs this cycle:
+For every node in the agent's decision tree, the engine runs this cycle:
 
 ```
-1. LOAD PAYLOADS  — Budget-aware lazy loading of deferred subtrees
-2. CLASSIFY       — AND-node (References) or OR-node (VariantSets)
-3. CHECK CACHE    — Transposition lookup keyed on full ancestor variant state
-4. ENUMERATE      — List available variant selections at this decision point
-5. EVALUATE       — Score the resolved configuration via objective function
-6. SAFETY CHECK   — Validate against Specializes-based safety floors
-7. RECURSE/BACK   — Descend into children or reselect variant (O(1) backtrack)
+1. LOAD PAYLOADS  — Budget-aware lazy loading of deferred knowledge
+2. CLASSIFY       — AND-node (all sub-problems must hold) or OR-node (pick best option)
+3. CHECK CACHE    — Have we evaluated this world-state before via a different path?
+4. ENUMERATE      — List available decisions at this point
+5. EVALUATE       — Score the current world-state via the objective function
+6. SAFETY CHECK   — Does this state violate any invariant constraints?
+7. RECURSE/BACK   — Explore deeper or reselect variant (O(1) backtrack)
 ```
 
 ### Module Map
@@ -204,7 +215,7 @@ usd-search benchmark
 
 ## Using with Claude Code
 
-This project is designed for AI agent orchestration. Claude Code can drive the full build, test, and iteration cycle.
+This project is designed as infrastructure for AI agent cognition. Claude Code can drive the full build, test, and iteration cycle — and can itself act as an agent reasoning through the search framework.
 
 ### Setup
 
@@ -282,11 +293,11 @@ claude -p "audit all files against the 7 engineering constraints in CLAUDE.md"
 
 ## Using with Claude Desktop
 
-Claude Desktop can interact with this project through MCP (Model Context Protocol) servers. Two MCP servers are particularly relevant:
+Claude Desktop can interact with this project through MCP (Model Context Protocol) servers, turning it into a live reasoning partner. Two MCP servers are particularly relevant:
 
 ### 1. Cognitive Bridge MCP Server
 
-The [Cognitive Bridge](https://github.com/cognitive-bridge) MCP server implements LIVRPS composition arcs as a formal argumentation framework — the same composition semantics this library uses for search. It provides a complementary reasoning layer.
+The [Cognitive Bridge](https://github.com/cognitive-bridge) MCP server implements LIVRPS composition arcs as a formal argumentation framework — the same composition semantics this library uses for search. Where this library provides the **search engine** (explore the decision tree, find the best path), Cognitive Bridge provides the **reasoning layer** (structure arguments, detect conflicts, resolve them via LIVRPS priority). They are two sides of the same coin: structured agent cognition built on USD composition.
 
 **Setup in Claude Desktop** (`claude_desktop_config.json`):
 
@@ -354,14 +365,15 @@ which prims are AND-nodes (no variant sets, have children) vs OR-nodes
 ### Claude Desktop Workflow Example
 
 ```
-1. "Create a cognitive-bridge project for my robot planning problem.
-    The robot has 3 actions (move, grab, wait) each with 2 sub-tactics.
-    Model this as nested VariantSets with scores."
+1. "Create a cognitive-bridge project for my agent planning problem.
+    The agent has 3 actions (move, grab, wait) each with 2 sub-tactics.
+    Model this as nested VariantSets with scores. The agent must never
+    take an action where risk exceeds 0.5 — encode that as a Specializes floor."
 
 2. "Export the project as USDA files."
 
 3. "Now analyze the USDA: which action/tactic combination maximizes score
-    while respecting the safety floor of 0.5 on the risk attribute?"
+    while respecting the safety invariant? Show me the decision tree structure."
 
 4. "Generate the Python code to run this search using the usd_search library."
 ```
