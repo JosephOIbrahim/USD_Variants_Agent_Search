@@ -3,12 +3,11 @@
     defaultPrim = "agent"
     doc = """Main decision stage for the USD Composition Search agent demo.
 
-    Exercises all five patent claims:
-      Claim 1 — VariantSets as OR-node decision points
-      Claim 2 — O(1) non-destructive backtracking via SetVariantSelection
-      Claim 3 — Payload-deferred lazy evaluation (east branch)
-      Claim 4 — AND/OR decomposition (north has Reference → supply_check)
-      Claim 5 — Safety floor via Specializes (engage violates health floor)
+    Demonstrates VariantSets as OR-nodes, nested decisions, payload-deferred
+    evaluation (east branch), AND/OR decomposition (north has Reference),
+    and safety floor enforcement (engage violates health floor).
+
+    See docs/PATENT_CLAIMS.md for the formal claim-to-evidence mapping.
     """
 )
 

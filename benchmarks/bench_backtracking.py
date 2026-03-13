@@ -1,12 +1,12 @@
 """Benchmark: O(1) variant reselection vs O(n) copy-and-revert.
 
-PATENT-CRITICAL BENCHMARKS — these must be kept strictly isolated:
+Three isolated benchmarks (must NOT be combined):
 
   A) Backtracking cost (SetVariantSelection only) — expected O(1)
   B) Resolution cost (attribute read after selection) — expected to vary
   C) Copy-and-revert baseline — expected O(n) in state size
 
-Benchmark A and B must NEVER be combined into a single measurement.
+See docs/PATENT_CLAIMS.md for the formal claim mapping.
 """
 from __future__ import annotations
 

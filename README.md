@@ -215,9 +215,9 @@ usd-search benchmark
 
 ## Examples
 
-### Agent Demo — Patent Evidence
+### Agent Demo
 
-The `examples/` directory contains a working agent demo that exercises all five patent claims through real USD composition:
+The `examples/` directory contains working demos that exercise the full search engine through real USD composition:
 
 ```bash
 # Run the traced search demo (requires Python 3.10-3.11 + usd-core)
@@ -246,16 +246,14 @@ Score: 0.85
 
 Even without `usd-core` installed, the `.usda` files are human-readable text — open them to inspect the decision tree structure directly.
 
-**What each file proves:**
-
-| File | Patent Claim |
-|------|-------------|
+| File | What It Demonstrates |
+|------|---------------------|
 | `agent_demo.usda` | VariantSets as OR-nodes, nested decisions, safety floor |
 | `supply_check.usda` | AND-node via Reference (all sub-tasks must resolve) |
 | `east_subtree.usda` | Payload-deferred lazy evaluation |
 | `multi_agent_demo.usda` | Multi-agent coordination via shared stage |
-| `agent_demo.py` | Traced search exercising Claims 1-4 |
-| `multi_agent_demo.py` | Claim 5 — coordination through composition |
+| `agent_demo.py` | Traced search through the full 7-step cycle |
+| `multi_agent_demo.py` | Multi-agent coordination demo |
 
 ---
 
@@ -305,7 +303,7 @@ Specializes source prim and that unsafe variants are pruned during search.
 Run: pytest tests/test_safety.py -v
 ```
 
-**PERF** — benchmarking and patent evidence:
+**PERF** — benchmarking:
 ```
 You are PERF. Run benchmarks/ and verify: (1) SetVariantSelection is O(1)
 across state sizes, (2) copy-revert is O(n), (3) search is deterministic.
@@ -461,19 +459,19 @@ ruff check src/ tests/
 
 ### Benchmark Suite
 
-| Benchmark | What It Proves | Patent Relevance |
-|-----------|---------------|-----------------|
-| `bench_backtracking.py` | `SetVariantSelection` is O(1) across state sizes 100-100K | Core claim |
-| `bench_backtracking.py` | Resolution cost (attr read) is separate from backtrack cost | Isolates the O(1) signal |
-| `bench_backtracking.py` | Copy-and-revert is O(n) — the baseline this system avoids | Comparative advantage |
-| `bench_memory.py` | Payload budget enforcement works correctly | Resource control |
-| `bench_determinism.py` | Same inputs produce identical paths across 100 runs | LIVRPS guarantees |
+| Benchmark | What It Proves |
+|-----------|---------------|
+| `bench_backtracking.py` | `SetVariantSelection` is O(1) across state sizes 100-100K |
+| `bench_backtracking.py` | Resolution cost (attr read) is separate from backtrack cost |
+| `bench_backtracking.py` | Copy-and-revert is O(n) — the baseline this system avoids |
+| `bench_memory.py` | Payload budget enforcement works correctly |
+| `bench_determinism.py` | Same inputs produce identical paths across 100 runs |
 
 ---
 
 ## Engineering Constraints
 
-These constraints are enforced across the codebase. Violating any of them produces subtle bugs or invalidates patent evidence.
+These constraints are enforced across the codebase. Violating any of them produces subtle bugs or invalidates benchmarks.
 
 | # | Constraint | Why |
 |---|-----------|-----|
@@ -500,7 +498,7 @@ These constraints are enforced across the codebase. Violating any of them produc
 - [x] 3 search strategies
 - [x] CLI tool
 - [x] 71 tests (44 pure-Python, 27 USD-integration) + 3 benchmark suites
-- [x] Agent demo with traced search proving all 5 patent claims
+- [x] Agent demo with traced search through full 7-step cycle
 - [ ] Cross-process multi-agent coordination (v0.2)
 - [ ] MCTS strategy with UCB1 (v0.2)
 - [ ] REST API via FastAPI (v0.2)

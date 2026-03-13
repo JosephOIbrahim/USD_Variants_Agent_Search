@@ -1,15 +1,10 @@
 #!/usr/bin/env python3
 """USD Composition Search — Agent Demo.
 
-Proves all five patent claims by running a traced search through a real USD
-decision stage using the library's composition-search components.
+Runs a traced search through a real USD decision stage using the library's
+composition-search components. Demonstrates the full 7-step search cycle.
 
-Claims demonstrated:
-  1. VariantSets as OR-node decision points
-  2. O(1) non-destructive backtracking via SetVariantSelection
-  3. Payload-deferred lazy evaluation (east branch)
-  4. AND/OR decomposition with value propagation
-  5. Safety floor enforcement via Specializes
+See docs/PATENT_CLAIMS.md for the formal claim-to-evidence mapping.
 
 Requires: Python 3.10-3.11, usd-core (pxr), usd-composition-search
 """
