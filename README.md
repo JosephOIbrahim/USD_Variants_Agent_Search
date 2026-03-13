@@ -1,21 +1,49 @@
 # USD Composition Search
 
-**AND/OR search over USD composition arcs for AI agent decision-making.**
+**Automatically find the best combination of variants in any USD scene.**
 
-USD's composition engine — VariantSets, References, Payloads, Inherits, Specializes — already implements the core primitives of state-space search. This library makes that mapping explicit: VariantSets become OR-nodes (choose one), References become AND-nodes (all must resolve), Payloads provide lazy evaluation, and Specializes enforce safety floors. The composition engine *is* the search algorithm.
+You already use VariantSets to organize choices in your scenes — material options, character rigs, lighting setups, LOD levels, simulation parameters. But as your scene grows, the number of possible combinations explodes. Five VariantSets with ten options each means 100,000 configurations. No one is clicking through all of those.
 
-## Why This Matters
+This library treats your USD scene as what it already is — **a decision tree** — and searches it. You tell it what "best" means (highest quality? lowest render time? best physics score?), set your constraints (never drop below this safety threshold), and the engine explores your variant space automatically, returning the optimal combination it can find within your time and memory budget.
 
-Traditional agent search copies state, modifies it, evaluates, then reverts. Every backtrack is O(n) in state size. USD's `SetVariantSelection` changes a pointer — O(1) regardless of how many properties exist. For large state spaces (robotics, game AI, VFX pipeline optimization), this is a fundamental performance advantage.
+### What would I use this for?
+
+- **Look-dev**: You have 12 material variants across 8 assets in a set. Which combination maximizes the art-direction score while keeping texture memory under budget?
+- **Game AI**: A character has 3 possible actions, each with 4 tactics. Which action/tactic chain produces the highest expected reward without violating safety constraints?
+- **Pipeline optimization**: Your render farm has VariantSets for quality, resolution, and denoiser. Find the cheapest configuration that stays above the quality floor.
+- **Robotics / simulation**: A USD-based digital twin encodes possible states as variants. Search the state space for optimal plans.
+- **Any "which combination is best?" problem** that lives in a USD stage.
+
+### Why USD is secretly a search engine
+
+The magic is that **USD already solved the hard part.** When you call `SetVariantSelection`, USD doesn't copy your scene — it flips a pointer. Your entire scene reconfigures *instantly*, regardless of how many properties exist. A scene with 100 properties and a scene with 100,000 properties switch variants at the same speed.
+
+Traditional search has to copy the whole state, change it, evaluate it, then throw the copy away — and that gets slower as your scene gets bigger. USD doesn't have that problem:
 
 ```
-Traditional:  copy state → modify → evaluate → revert copy     O(n) per backtrack
-USD-native:   SetVariantSelection → resolve via LIVRPS → reselect   O(1) per backtrack
+Traditional search:  copy state -> modify -> evaluate -> throw away copy     (slow for big scenes)
+USD-native search:   flip variant pointer -> resolve -> flip again            (same speed, any scene size)
 ```
+
+This library rides that capability. It turns the composition engine you already use every day into a proper search algorithm — no copies, no export, no flattening.
+
+### How it maps to what you already know
+
+| You already know this as... | The search engine sees it as... |
+|---|---|
+| **VariantSets** — pick a material, pick a rig | A choice point: try each option, keep the best |
+| **Nested VariantSets** — pick an action, *then* a tactic | A chain of decisions: choices inside choices |
+| **References** — assemble a set from multiple assets | A requirement: all the pieces must work together |
+| **Payloads** — load heavy data on demand | Lazy evaluation: don't load what you haven't chosen yet |
+| **Specializes** — fallback defaults that always apply | Safety floor: these values can never be violated |
+
+---
 
 ## Architecture
 
-### USD Arc → Search Primitive Mapping
+> The sections below are for engineers and TDs who want to understand the internals. If you just want to use the library, skip to [Quick Start](#quick-start).
+
+### Formal mapping: USD arcs as search primitives
 
 | USD Arc | Search Role | Semantics |
 |---------|-------------|-----------|
@@ -27,6 +55,8 @@ USD-native:   SetVariantSelection → resolve via LIVRPS → reselect   O(1) per
 | **Specializes** | Safety floor | Lowest-priority defaults that survive all overrides. |
 
 ### The 7-Step Search Cycle
+
+For every node in the decision tree, the engine runs this cycle:
 
 ```
 1. LOAD PAYLOADS  — Budget-aware lazy loading of deferred subtrees
