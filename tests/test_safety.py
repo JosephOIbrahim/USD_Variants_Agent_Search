@@ -1,6 +1,8 @@
 """Tests for safety constraint enforcement."""
 from __future__ import annotations
 
+import pytest
+
 from usd_search.safety import SpecializesSafetyFloor
 
 # ── Mock-based validation tests (no USD) ───────────────────────────
@@ -138,7 +140,7 @@ class TestSpecializesArcComposition:
 
     def test_specializes_arc_propagates_floor_value(self, tmp_path) -> None:
         """A target prim with prepend specializes should resolve floor attrs via composition."""
-        pxr = pytest.importorskip("pxr")
+        pytest.importorskip("pxr")
         from pxr import Sdf, Usd
 
         path = str(tmp_path / "spec_arc.usda")
@@ -160,7 +162,7 @@ class TestSpecializesArcComposition:
 
     def test_stronger_arc_overrides_specializes(self, tmp_path) -> None:
         """Direct authoring (stronger arc) should override Specializes value."""
-        pxr = pytest.importorskip("pxr")
+        pytest.importorskip("pxr")
         from pxr import Sdf, Usd
 
         path = str(tmp_path / "spec_override.usda")
