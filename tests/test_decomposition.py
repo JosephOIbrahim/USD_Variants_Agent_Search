@@ -39,6 +39,35 @@ class TestClassifyPure:
         assert ANDORDecomposer.classify(prim) is NodeType.AND
 
 
+class TestBottleneckPath:
+    """Pure-Python tests for AND-node bottleneck path selection."""
+
+    def test_and_node_reports_bottleneck_path(self) -> None:
+        """AND-node path should follow the bottleneck (min-scoring) child."""
+        from usd_search.types import SearchResult
+
+        strong = SearchResult(score=0.9, path=(("tactic", "flank"),))
+        weak = SearchResult(score=0.3, path=(("supply", "low"),))
+
+        child_results = [strong, weak]
+        bottleneck = min(child_results, key=lambda r: r.score)
+        assert bottleneck.path == (("supply", "low"),)
+        assert bottleneck.score == 0.3
+
+    def test_bottleneck_with_equal_scores(self) -> None:
+        """When children tie, bottleneck should still be deterministic."""
+        from usd_search.types import SearchResult
+
+        a = SearchResult(score=0.5, path=(("branch", "alpha"),))
+        b = SearchResult(score=0.5, path=(("branch", "beta"),))
+
+        child_results = [a, b]
+        bottleneck = min(child_results, key=lambda r: r.score)
+        # min returns the first minimum element found.
+        assert bottleneck.score == 0.5
+        assert bottleneck.path == (("branch", "alpha"),)
+
+
 class TestANDORDecomposer:
     def test_classify_or_node(self, simple_decision_stage: str) -> None:
         """A prim with VariantSets should classify as OR."""

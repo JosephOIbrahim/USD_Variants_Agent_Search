@@ -117,7 +117,7 @@ def traced_search(
             own = objective(stage, prim)
             final = min(own, combined) if child_scores else own
             labels = ", ".join(f"{s:.2f}" for s in child_scores)
-            print(f"{indent}[AND-PROPAGATE] min({labels}) = {combined:.2f}, "
+            print(f"{indent}[AND-PROPAGATE] children: {labels} → bottleneck={combined:.2f}, "
                   f"with own={own:.2f} → {final:.2f}")
             cache.put(cache.make_key(prim), final)
             return final
@@ -171,7 +171,8 @@ def traced_search(
                         node_score = min(score, combined)
                         cl = ", ".join(f"{s:.2f}" for s in child_scores_list)
                         print(f"{indent}  [PROPAGATE] AND-combine children: "
-                              f"min({score:.2f}, min({cl})) = {node_score:.2f}")
+                              f"{cl} → bottleneck={combined:.2f}, "
+                              f"min({score:.2f}, {combined:.2f}) = {node_score:.2f}")
                         score = node_score
                 else:
                     node_score = score

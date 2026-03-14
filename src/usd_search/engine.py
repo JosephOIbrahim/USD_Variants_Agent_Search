@@ -221,10 +221,14 @@ class CompositionSearchEngine:
                     node_score = current_score
 
                 # Build the path for this result.
+                # AND-semantics: the bottleneck child determines the value.
+                # Report the path through the bottleneck, not the best child.
+                # NOTE: v0.1 reports a single bottleneck path; v0.2 will add
+                # a full multi-path representation for all AND children.
                 child_paths: tuple[tuple[str, str], ...] = ()
                 if child_results:
-                    best_child = max(child_results, key=lambda r: r.score)
-                    child_paths = best_child.path
+                    bottleneck_child = min(child_results, key=lambda r: r.score)
+                    child_paths = bottleneck_child.path
 
                 selection_path = ((vset_name, variant_name),) + child_paths
 
