@@ -84,6 +84,14 @@ def traced_search(
                 return 0.0
             print(f"{indent}[PAYLOAD] Loaded deferred subtree at {prim_path}")
 
+        # Check for Inherits (transposition table via composition)
+        if hasattr(prim, 'GetInherits'):
+            inherits = prim.GetInherits().GetAllDirectInherits()
+            if inherits:
+                targets = ", ".join(str(p) for p in inherits)
+                print(f"{indent}[TRANSPOSITION] {prim_path} inherits from {targets} "
+                      f"(USD-native shared substate)")
+
         # ── Step 2: Classify ───────────────────────────────────────
         node_type = decomposer.classify(prim)
 
@@ -151,7 +159,7 @@ def traced_search(
                 if not safety.validate(stage, prim):
                     violations = safety.get_violations(stage, prim)
                     v_msg = violations[0] if violations else "safety floor violation"
-                    print(f"{indent}  [SAFETY] {v_msg} — PRUNED")
+                    print(f"{indent}  [SAFETY] {v_msg} (via Specializes arc) — PRUNED")
                     stats["pruned_safety"] += 1
                     prev_variant = variant_name
                     continue

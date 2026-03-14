@@ -16,9 +16,16 @@ def Xform "safety_floor"
     double health = 0.3
 }
 
+def Xform "shared_scout_profile"
+{
+    double base_recon_score = 0.70
+    token scout_type = "standard"
+}
+
 def Xform "agent"
 {
     def Xform "plan" (
+        prepend specializes = </safety_floor>
         prepend variantSets = "direction"
     )
     {
@@ -33,7 +40,9 @@ def Xform "agent"
                 )
                 {
                     variantSet "action" = {
-                        "scout" {
+                        "scout" (
+                            prepend inherits = </shared_scout_profile>
+                        ) {
                             double score = 0.85
                             double health = 0.7
                         }
@@ -64,7 +73,9 @@ def Xform "agent"
                 )
                 {
                     variantSet "action" = {
-                        "scout" {
+                        "scout" (
+                            prepend inherits = </shared_scout_profile>
+                        ) {
                             double score = 0.58
                             double health = 0.5
                         }
