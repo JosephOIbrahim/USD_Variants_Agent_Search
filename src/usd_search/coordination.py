@@ -20,8 +20,9 @@ class AgentCoordinator:
     """Coordinates multiple search agents via a shared in-memory USD stage.
 
     All agents share a single ``Usd.Stage`` instance and synchronize access
-    through a ``threading.Lock``.  Each agent publishes results as attributes
-    on prims under ``/coordination/results/<agent_id>``.
+    through a ``threading.Lock``.  Each agent publishes results as anonymous
+    sublayers that compose into the shared stage — composition is the
+    communication channel.
     """
 
     def __init__(
@@ -34,6 +35,7 @@ class AgentCoordinator:
         self._agent_id = agent_id
         self._lock = lock or threading.Lock()
         self._claimed: set[tuple[str, str]] = set()
+        self._published_layers: list = []  # Sdf.Layer refs to prevent GC
 
     # ------------------------------------------------------------------
     # Branch claiming
@@ -43,15 +45,17 @@ class AgentCoordinator:
         """Attempt to claim a (vset, variant) branch for this agent.
 
         Returns ``True`` if the branch was not already claimed.
-        Thread-safe via the shared lock.
+        Thread-safe via the shared lock.  The claim is written to an
+        agent-specific anonymous layer that composes into the stage.
         """
         from pxr import Sdf
 
         key = (vset_name, variant_name)
-        coord_path = Sdf.Path(f"/coordination/claims/{vset_name}_{variant_name}")
+        coord_path = f"/coordination/claims/{vset_name}_{variant_name}"
 
         with self._lock:
-            prim = self._stage.GetPrimAtPath(coord_path)
+            # Check existing claims via composed stage
+            prim = self._stage.GetPrimAtPath(Sdf.Path(coord_path))
             if prim and prim.IsValid():
                 attr = prim.GetAttribute("claimed_by")
                 if attr and attr.HasAuthoredValue():
@@ -59,11 +63,26 @@ class AgentCoordinator:
                     if existing and existing != self._agent_id:
                         return False
 
-            prim = self._stage.OverridePrim(coord_path)
-            attr = prim.CreateAttribute("claimed_by", Sdf.ValueTypeNames.String)
-            attr.Set(self._agent_id)
-            ts_attr = prim.CreateAttribute("claimed_at", Sdf.ValueTypeNames.Double)
-            ts_attr.Set(time.time())
+            # Write claim to an anonymous layer
+            layer = Sdf.Layer.CreateAnonymous(
+                f"claim_{self._agent_id}_{vset_name}_{variant_name}"
+            )
+            prim_spec = Sdf.CreatePrimInLayer(layer, coord_path)
+            prim_spec.specifier = Sdf.SpecifierOver
+            claimed_attr = Sdf.AttributeSpec(
+                prim_spec, "claimed_by", Sdf.ValueTypeNames.String
+            )
+            claimed_attr.default = self._agent_id
+            ts_attr = Sdf.AttributeSpec(
+                prim_spec, "claimed_at", Sdf.ValueTypeNames.Double
+            )
+            ts_attr.default = time.time()
+
+            # Compose the layer into the stage
+            self._stage.GetRootLayer().subLayerPaths.append(
+                layer.identifier
+            )
+            self._published_layers.append(layer)
             self._claimed.add(key)
             return True
 
@@ -72,31 +91,50 @@ class AgentCoordinator:
     # ------------------------------------------------------------------
 
     def publish_result(self, result: SearchResult) -> Sdf.Layer:
-        """Write *result* into the shared stage and return the session layer.
+        """Publish *result* as an anonymous sublayer composed into the stage.
 
-        Uses the session layer so results are non-destructive to the root layer.
+        Creates a new ``Sdf.Layer.CreateAnonymous`` per call, writes
+        result data as ``Sdf.AttributeSpec`` opinions, then appends the
+        layer to the stage's root-layer sublayer stack.  Returns the
+        anonymous layer.
         """
         from pxr import Sdf
 
-        result_path = Sdf.Path(f"/coordination/results/{self._agent_id}")
+        result_path = f"/coordination/results/{self._agent_id}"
 
+        # Build the anonymous layer with result data
+        layer = Sdf.Layer.CreateAnonymous(f"result_{self._agent_id}")
+        prim_spec = Sdf.CreatePrimInLayer(layer, result_path)
+        prim_spec.specifier = Sdf.SpecifierOver
+
+        score_attr = Sdf.AttributeSpec(
+            prim_spec, "score", Sdf.ValueTypeNames.Double
+        )
+        score_attr.default = result.score
+
+        path_str = json.dumps(list(result.path))
+        path_attr = Sdf.AttributeSpec(
+            prim_spec, "path", Sdf.ValueTypeNames.String
+        )
+        path_attr.default = path_str
+
+        depth_attr = Sdf.AttributeSpec(
+            prim_spec, "depth", Sdf.ValueTypeNames.Int
+        )
+        depth_attr.default = result.depth
+
+        nodes_attr = Sdf.AttributeSpec(
+            prim_spec, "nodes_evaluated", Sdf.ValueTypeNames.Int
+        )
+        nodes_attr.default = result.nodes_evaluated
+
+        # Compose the layer into the stage under the lock
         with self._lock:
-            prim = self._stage.OverridePrim(result_path)
-
-            score_attr = prim.CreateAttribute("score", Sdf.ValueTypeNames.Double)
-            score_attr.Set(result.score)
-
-            path_str = json.dumps(list(result.path))
-            path_attr = prim.CreateAttribute("path", Sdf.ValueTypeNames.String)
-            path_attr.Set(path_str)
-
-            depth_attr = prim.CreateAttribute("depth", Sdf.ValueTypeNames.Int)
-            depth_attr.Set(result.depth)
-
-            nodes_attr = prim.CreateAttribute("nodes_evaluated", Sdf.ValueTypeNames.Int)
-            nodes_attr.Set(result.nodes_evaluated)
-
-        return self._stage.GetRootLayer()
+            self._stage.GetRootLayer().subLayerPaths.append(
+                layer.identifier
+            )
+        self._published_layers.append(layer)
+        return layer
 
     # ------------------------------------------------------------------
     # Polling

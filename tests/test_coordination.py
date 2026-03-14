@@ -82,6 +82,28 @@ class TestAgentCoordinator:
         assert scores[1] == pytest.approx(0.9)
 
 
+    def test_layer_isolation(self, shared_stage, shared_lock) -> None:
+        """Each agent's published layer should be independent."""
+        coord_a = AgentCoordinator(shared_stage, "agent_a", lock=shared_lock)
+        coord_b = AgentCoordinator(shared_stage, "agent_b", lock=shared_lock)
+
+        layer_a = coord_a.publish_result(
+            SearchResult(score=0.7, path=(("x", "1"),))
+        )
+        layer_b = coord_b.publish_result(
+            SearchResult(score=0.9, path=(("x", "2"),))
+        )
+
+        # Layers are distinct objects
+        assert layer_a.identifier != layer_b.identifier
+
+        # Both results visible through composition
+        results = coord_a.poll_shared_results()
+        scores = sorted(r.score for r in results)
+        assert len(scores) >= 2
+        assert scores[-1] == pytest.approx(0.9)
+
+
 class TestMergeResults:
     """Pure-Python tests for result merging — no USD required."""
 
