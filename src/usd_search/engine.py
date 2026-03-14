@@ -95,7 +95,7 @@ class CompositionSearchEngine:
             layer = self._publish_result(stage, result)
             resolved_layer = layer.identifier
         except Exception:
-            logger.warning("Failed to publish search result to session layer", exc_info=True)
+            logger.warning("Failed to publish search result as anonymous layer", exc_info=True)
 
         return SearchResult(
             score=result.score,
@@ -221,10 +221,14 @@ class CompositionSearchEngine:
                     node_score = current_score
 
                 # Build the path for this result.
+                # AND-semantics: the bottleneck child determines the value.
+                # Report the path through the bottleneck, not the best child.
+                # NOTE: v0.1 reports a single bottleneck path; v0.2 will add
+                # a full multi-path representation for all AND children.
                 child_paths: tuple[tuple[str, str], ...] = ()
                 if child_results:
-                    best_child = max(child_results, key=lambda r: r.score)
-                    child_paths = best_child.path
+                    bottleneck_child = min(child_results, key=lambda r: r.score)
+                    child_paths = bottleneck_child.path
 
                 selection_path = ((vset_name, variant_name),) + child_paths
 
@@ -314,11 +318,15 @@ class CompositionSearchEngine:
     # ------------------------------------------------------------------
 
     def _publish_result(self, stage: Usd.Stage, result: SearchResult) -> Sdf.Layer:
-        """Encode the search result as attributes on a session-layer prim."""
+        """Write resolved state as a new anonymous layer (not the session layer).
+
+        Each search result gets its own isolated layer, added to the root
+        layer's sublayer stack so it participates in LIVRPS composition.
+        """
         from pxr import Sdf  # noqa: F811
 
-        session = stage.GetSessionLayer()
-        prim_spec = Sdf.CreatePrimInLayer(session, "/search_result")
+        result_layer = Sdf.Layer.CreateAnonymous(f"search_result_{id(result)}")
+        prim_spec = Sdf.CreatePrimInLayer(result_layer, "/search_result")
 
         score_spec = Sdf.AttributeSpec(prim_spec, "best_score", Sdf.ValueTypeNames.Double)
         score_spec.default = result.score
@@ -334,4 +342,7 @@ class CompositionSearchEngine:
         nodes_spec = Sdf.AttributeSpec(prim_spec, "nodes_evaluated", Sdf.ValueTypeNames.Int)
         nodes_spec.default = result.nodes_evaluated
 
-        return session
+        # Add the anonymous layer to the stage's sublayer stack.
+        stage.GetRootLayer().subLayerPaths.append(result_layer.identifier)
+
+        return result_layer
