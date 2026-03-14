@@ -84,6 +84,14 @@ def traced_search(
                 return 0.0
             print(f"{indent}[PAYLOAD] Loaded deferred subtree at {prim_path}")
 
+        # Check for Inherits (transposition table via composition)
+        if hasattr(prim, 'GetInherits'):
+            inherits = prim.GetInherits().GetAllDirectInherits()
+            if inherits:
+                targets = ", ".join(str(p) for p in inherits)
+                print(f"{indent}[TRANSPOSITION] {prim_path} inherits from {targets} "
+                      f"(USD-native shared substate)")
+
         # ── Step 2: Classify ───────────────────────────────────────
         node_type = decomposer.classify(prim)
 
