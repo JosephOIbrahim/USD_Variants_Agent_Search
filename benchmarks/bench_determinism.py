@@ -6,16 +6,17 @@ deterministic given the same input.
 """
 from __future__ import annotations
 
-import os
-import tempfile
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
-def _create_determinism_stage() -> str:
+def _create_determinism_stage(tmp_path: Path) -> str:
     """Create a stage with multiple variant sets for determinism testing."""
     from pxr import Sdf, Usd
 
-    fd, path = tempfile.mkstemp(suffix=".usda")
-    os.close(fd)
+    path = str(tmp_path / "determinism.usda")
     stage = Usd.Stage.CreateNew(path)
     root = stage.DefinePrim("/Root", "Xform")
 
@@ -33,13 +34,13 @@ def _create_determinism_stage() -> str:
     return path
 
 
-def test_bench_determinism(benchmark) -> None:  # type: ignore[no-untyped-def]
+def test_bench_determinism(benchmark, tmp_path) -> None:  # type: ignore[no-untyped-def]
     """Run the search N times and verify identical results each time."""
     from usd_search.engine import CompositionSearchEngine
     from usd_search.objectives import AttributeObjective
     from usd_search.types import SearchConfig
 
-    path = _create_determinism_stage()
+    path = _create_determinism_stage(tmp_path)
     config = SearchConfig(max_depth=3, timeout_seconds=5.0)
     objective = AttributeObjective("score")
 
@@ -59,4 +60,3 @@ def test_bench_determinism(benchmark) -> None:  # type: ignore[no-untyped-def]
             assert score == first_score, f"Non-deterministic score: {score} != {first_score}"
             assert rpath == first_path, f"Non-deterministic path: {rpath} != {first_path}"
 
-    os.unlink(path)

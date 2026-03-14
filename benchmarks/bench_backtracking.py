@@ -10,20 +10,21 @@ See docs/PATENT_CLAIMS.md for the formal claim mapping.
 """
 from __future__ import annotations
 
-import os
-import tempfile
+from typing import TYPE_CHECKING
 
 import pytest
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 STATE_SIZES = [100, 1_000, 10_000, 100_000]
 
 
-def _create_bench_stage(num_properties: int) -> str:
+def _create_bench_stage(num_properties: int, tmp_path: Path) -> str:
     """Create a stage with a VariantSet and *num_properties* attributes per variant."""
     from pxr import Sdf, Usd
 
-    fd, path = tempfile.mkstemp(suffix=".usda")
-    os.close(fd)
+    path = str(tmp_path / f"bench_{num_properties}.usda")
     stage = Usd.Stage.CreateNew(path)
     root = stage.DefinePrim("/Root", "Xform")
 
@@ -56,7 +57,7 @@ def test_bench_backtrack_only(n: int, benchmark, tmp_path) -> None:  # type: ign
     """
     from pxr import Sdf, Usd
 
-    path = _create_bench_stage(n)
+    path = _create_bench_stage(n, tmp_path)
     stage = Usd.Stage.Open(path)
     root = stage.GetPrimAtPath(Sdf.Path("/Root"))
     vset = root.GetVariantSets().GetVariantSet("action")
@@ -66,7 +67,6 @@ def test_bench_backtrack_only(n: int, benchmark, tmp_path) -> None:  # type: ign
         vset.SetVariantSelection("option_b")
 
     benchmark(backtrack)
-    os.unlink(path)
 
 
 # ======================================================================
@@ -82,7 +82,7 @@ def test_bench_resolve_after_select(n: int, benchmark, tmp_path) -> None:  # typ
     """
     from pxr import Sdf, Usd
 
-    path = _create_bench_stage(n)
+    path = _create_bench_stage(n, tmp_path)
     stage = Usd.Stage.Open(path)
     root = stage.GetPrimAtPath(Sdf.Path("/Root"))
     vset = root.GetVariantSets().GetVariantSet("action")
@@ -94,7 +94,6 @@ def test_bench_resolve_after_select(n: int, benchmark, tmp_path) -> None:  # typ
         _ = root.GetAttribute("prop_0").Get()
 
     benchmark(resolve)
-    os.unlink(path)
 
 
 # ======================================================================
