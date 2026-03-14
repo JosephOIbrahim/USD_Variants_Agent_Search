@@ -63,7 +63,7 @@ def agent_worker(
 
         result = SearchResult(score=score, path=((vset_name, variant_name),))
         coord.publish_result(result)
-        print(f"  [{agent_id}] Published result as anonymous Layer")
+        print(f"  [{agent_id}] Publishing result as anonymous Layer (sublayer composition)")
         results_out.append(result)
 
 
