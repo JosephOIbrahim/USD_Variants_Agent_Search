@@ -151,7 +151,7 @@ def traced_search(
                 if not safety.validate(stage, prim):
                     violations = safety.get_violations(stage, prim)
                     v_msg = violations[0] if violations else "safety floor violation"
-                    print(f"{indent}  [SAFETY] {v_msg} — PRUNED")
+                    print(f"{indent}  [SAFETY] {v_msg} (via Specializes arc) — PRUNED")
                     stats["pruned_safety"] += 1
                     prev_variant = variant_name
                     continue

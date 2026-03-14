@@ -131,3 +131,52 @@ class TestSpecializesSafetyFloor:
         violations = safety.get_violations(stage, plain)
         assert len(violations) == 1
         assert "missing" in violations[0]
+
+
+class TestSpecializesArcComposition:
+    """Verify that Specializes arcs propagate safety floor values through USD composition."""
+
+    def test_specializes_arc_propagates_floor_value(self, tmp_path) -> None:
+        """A target prim with prepend specializes should resolve floor attrs via composition."""
+        pxr = pytest.importorskip("pxr")
+        from pxr import Sdf, Usd
+
+        path = str(tmp_path / "spec_arc.usda")
+        stage = Usd.Stage.CreateNew(path)
+
+        # Create floor prim with health=0.3
+        floor = stage.DefinePrim("/floor", "Xform")
+        floor.CreateAttribute("health", Sdf.ValueTypeNames.Double).Set(0.3)
+
+        # Create target prim with specializes arc pointing to floor
+        target = stage.DefinePrim("/target", "Xform")
+        target.GetSpecializes().AddSpecialize(Sdf.Path("/floor"))
+
+        stage.GetRootLayer().Save()
+
+        # The target should resolve health=0.3 through Specializes composition
+        resolved = target.GetAttribute("health").Get()
+        assert resolved == 0.3, f"Expected 0.3 via Specializes arc, got {resolved}"
+
+    def test_stronger_arc_overrides_specializes(self, tmp_path) -> None:
+        """Direct authoring (stronger arc) should override Specializes value."""
+        pxr = pytest.importorskip("pxr")
+        from pxr import Sdf, Usd
+
+        path = str(tmp_path / "spec_override.usda")
+        stage = Usd.Stage.CreateNew(path)
+
+        # Create floor prim with health=0.3
+        floor = stage.DefinePrim("/floor", "Xform")
+        floor.CreateAttribute("health", Sdf.ValueTypeNames.Double).Set(0.3)
+
+        # Create target prim with specializes arc AND direct authoring
+        target = stage.DefinePrim("/target", "Xform")
+        target.GetSpecializes().AddSpecialize(Sdf.Path("/floor"))
+        target.CreateAttribute("health", Sdf.ValueTypeNames.Double).Set(0.9)
+
+        stage.GetRootLayer().Save()
+
+        # Direct authoring is stronger than Specializes in LIVRPS
+        resolved = target.GetAttribute("health").Get()
+        assert resolved == 0.9, f"Expected 0.9 (direct override), got {resolved}"

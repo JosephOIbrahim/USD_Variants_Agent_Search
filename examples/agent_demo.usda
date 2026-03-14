@@ -19,6 +19,7 @@ def Xform "safety_floor"
 def Xform "agent"
 {
     def Xform "plan" (
+        prepend specializes = </safety_floor>
         prepend variantSets = "direction"
     )
     {
