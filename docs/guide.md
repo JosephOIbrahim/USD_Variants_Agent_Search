@@ -228,7 +228,7 @@ pytest benchmarks/bench_backtracking.py benchmarks/bench_memory.py benchmarks/be
 The `examples/` directory contains working demos that exercise the full search engine through real USD composition:
 
 ```bash
-# Run the traced search demo (requires Python 3.10-3.11 + usd-core)
+# Run the traced search demo (requires Python 3.11-3.14 + usd-core)
 python examples/agent_demo.py
 
 # Run the multi-agent coordination demo
@@ -483,7 +483,7 @@ These constraints are enforced across the codebase. Violating any of them produc
 
 | # | Constraint | Why |
 |---|-----------|-----|
-| 1 | **Python 3.10 or newer** | `usd-core` has wheels for newer versions too. Checked on 3.11 and 3.13 |
+| 1 | **Python 3.11 to 3.14** | The range the current `usd-core` (26.11) supports. Checked on 3.11 and 3.13 |
 | 2 | **Always use `GetVariantEditContext()`** | Writing outside the context manager silently writes to the wrong layer |
 | 3 | **No `Flatten()` in search loop** | O(n) in stage size — destroys the performance advantage |
 | 4 | **Cache key = full ancestor chain** | Same local variant under different parents = different states |
