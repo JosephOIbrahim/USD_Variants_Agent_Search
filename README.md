@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-# Let an AI agent try every option, then pick the best.
+# Let an AI agent try its options, then pick the best.
 
 Describe the choices in a USD file. This library tries each one, skips the unsafe ones, and returns the best path.
 
@@ -13,12 +13,12 @@ Describe the choices in a USD file. This library tries each one, skips the unsaf
 
 <a href="#01-demo"><img src="assets/readme/run-the-demo.svg" alt="Run the demo" height="64"></a>
 
-<sub>v0.1.0 · Needs Python 3.10 or newer, and `usd-core`.</sub>
+<sub>v0.1.0 · Works with Python 3.11 to 3.14 and today's `usd-core`.</sub>
 
 <br>
 
 > [!WARNING]
-> **Agents can't share results yet.** Each one searches on its own, but reading the shared results comes back empty. [Details](#04-limits)
+> **From Python, safety is off unless you pass it in.** Without it, the search can return an unsafe option. [Turn it on](#03-your-own-file)
 
 <br>
 
@@ -50,6 +50,8 @@ An agent picks a direction, then an action. One option scores 0.90 but breaks a 
 Optimal path : action=scout
 Score         : 0.85
 ```
+
+The demo then runs once more with safety off and prints 0.90. That is expected.
 
 <img src="assets/readme/section-2.svg" alt="Section 2 of 5" width="100%" height="80">
 
@@ -95,7 +97,7 @@ flowchart TD
 usd-search search --stage examples/agent_demo.usda --root-prim /agent/plan --objective score
 ```
 
-`score` is the attribute to make as high as possible.
+`score` is the attribute to make as high as possible. The command turns safety on for you.
 
 <br>
 
@@ -118,7 +120,7 @@ print(result.score, result.path)
 
 <br>
 
-**Safety is off unless you pass it in.** Without it, the same search picks the unsafe 0.90 option.
+**Keep the safety lines.** Without them, the same search picks the unsafe 0.90 option.
 
 <img src="assets/readme/section-4.svg" alt="Section 4 of 5" width="100%" height="80">
 
@@ -127,6 +129,7 @@ print(result.score, result.path)
 | Limit | What happens |
 |:---|:---|
 | **Sharing results** | `poll_shared_results()` always returns an empty list. Three tests fail because of it |
+| **It stops at 50** | It tries up to 50 choices at each step, 5 steps deep. Change `max_branches` and `max_depth` in `SearchConfig` |
 | **One process only** | Agents run as threads. Separate programs can't share a search |
 | **`usd-search benchmark`** | It finds no tests. Run `pytest benchmarks/bench_backtracking.py` instead |
 
@@ -148,4 +151,4 @@ print(result.score, result.path)
 
 ### License
 
-No license file yet.
+**There is no license file, so default copyright applies.**

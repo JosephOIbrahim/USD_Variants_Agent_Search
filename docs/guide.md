@@ -110,7 +110,7 @@ src/usd_search/
 
 ### Requirements
 
-- **Python 3.10 or 3.11** (required for `usd-core` bindings)
+- **Python 3.11 to 3.14** for the current `usd-core` (26.11)
 - `usd-core >= 23.0` (Pixar USD Python bindings)
 
 ### Install
@@ -125,7 +125,7 @@ pip install usd-core
 pip install -e ".[dev]"
 ```
 
-> **Note:** `usd-core` only supports Python 3.10-3.11. On newer Python versions, the library installs but USD-dependent features are unavailable. Pure-Python components (decomposition logic, cache, strategies, partitioning) work on any Python 3.10+.
+> **Note:** Each `usd-core` release supports a set range of Python versions. Outside it, the library installs but USD-dependent features are unavailable. Pure-Python components (decomposition logic, cache, strategies, partitioning) work on any Python 3.10+.
 
 ---
 
